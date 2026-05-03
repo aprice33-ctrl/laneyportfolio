@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bank-Grade Financial Ratio Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root{
+      --navy:#0b1f3a; --blue:#1f5eff; --sky:#eef5ff; --line:#d7e0ea;
+      --text:#172033; --muted:#667085; --green:#147a39; --yellow:#9a6700; --red:#b42318;
+      --green-bg:#e8f7ee; --yellow-bg:#fff3cd; --red-bg:#fde8e6; --card:#ffffff;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f5f7fb;color:var(--text)}
+    header{background:linear-gradient(135deg,var(--navy),#173b70);color:white;padding:24px 28px 18px;position:sticky;top:0;z-index:10;box-shadow:0 8px 24px rgba(11,31,58,.18)}
+    .topline{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+    h1{margin:0;font-size:26px;letter-spacing:-.03em}
+    .subtitle{margin:8px 0 0;color:#d8e7ff;max-width:860px;line-height:1.45}
+    .freshness{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:8px 12px;font-size:13px;white-space:nowrap}
+    main{padding:20px 28px 44px}
+    .toolbar{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:12px;margin:0 0 18px;align-items:end}
+    label{font-size:12px;font-weight:700;color:#344054;display:block;margin-bottom:6px}
+    input,select,button{font:inherit}
+    input,select{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:white;color:var(--text)}
+    button{border:0;border-radius:12px;padding:11px 14px;font-weight:800;cursor:pointer;background:var(--blue);color:white;box-shadow:0 6px 14px rgba(31,94,255,.18)}
+    button.secondary{background:white;color:var(--navy);border:1px solid var(--line);box-shadow:none}
+    .grid{display:grid;grid-template-columns:1.45fr .9fr;gap:18px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 30px rgba(16,24,40,.06);overflow:hidden}
+    .card h2{font-size:17px;margin:0;padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+    .hint{font-size:12px;color:var(--muted);font-weight:500}
+    .table-wrap{height:520px;overflow:auto;position:relative}
+    table{border-collapse:separate;border-spacing:0;min-width:1240px;width:100%;font-size:13px}
+    th,td{border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;background:white}
+    th{position:sticky;top:0;z-index:3;background:#f8fbff;color:#344054;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+    th:first-child,td:first-child{position:sticky;left:0;z-index:2;background:white;box-shadow:6px 0 12px rgba(16,24,40,.04)}
+    th:first-child{z-index:4;background:#f8fbff}
+    tr:hover td{background:#f7fbff}
+    tr.selected td{background:#edf4ff}
+    .status{display:inline-flex;gap:6px;align-items:center;border-radius:999px;padding:4px 8px;font-weight:800;font-size:12px}
+    .ok{background:var(--green-bg);color:var(--green)}
+    .warn{background:var(--yellow-bg);color:var(--yellow)}
+    .bad{background:var(--red-bg);color:var(--red)}
+    .mini{font-size:12px;color:var(--muted)}
+    .metric-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px}
+    .metric{border:1px solid var(--line);border-radius:16px;padding:14px;background:#fbfdff}
+    .metric .name{font-size:12px;color:var(--muted);font-weight:700}
+    .metric .value{font-size:24px;font-weight:900;margin-top:5px}
+    .chartbox{padding:16px;height:325px}
+    .stress{padding:16px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .explain{padding:16px;border-top:1px solid var(--line);line-height:1.45;color:#344054}
+    .tooltip{border-bottom:1px dotted #667085;cursor:help}
+    .footer-actions{display:flex;gap:10px;flex-wrap:wrap;padding:14px 16px;border-top:1px solid var(--line);background:#fcfdff}
+    .sr-only{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
+    @media(max-width:980px){.toolbar{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}.table-wrap{height:430px}}
+    @media(max-width:640px){main{padding:14px}.toolbar{grid-template-columns:1fr}header{padding:20px 16px}h1{font-size:22px}.metric-grid{grid-template-columns:1fr}.stress{grid-template-columns:1fr}}
+    @media print{
+      header,.toolbar,.footer-actions,.stress{display:none!important}
+      main{padding:0}.grid{display:block}.card{box-shadow:none;border:1px solid #999;margin-bottom:12px}
+      .table-wrap{height:auto;overflow:visible}table{font-size:10px;min-width:0}button{display:none}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topline">
+      <div>
+        <h1>Financial Ratio Command Center</h1>
+        <p class="subtitle">Beginner-friendly banking dashboard for liquidity, leverage, profitability, market value, and DuPont analysis. Click any company to view its 5-year ratio trend and use the stress-test inputs to see how ratios move together.</p>
+      </div>
+      <div class="freshness" id="freshness">Last Updated: Loading…</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="toolbar" aria-label="Dashboard filters">
+      <div>
+        <label for="search">Search company or ticker</label>
+        <input id="search" aria-label="Search company or ticker" placeholder="Search Ford, Tesla, Microsoft, Amazon…" />
+      </div>
+      <div><label for="sector">Sector</label><select id="sector" aria-label="Filter by sector"><option>All sectors</option></select></div>
+      <div><label for="industry">Industry</label><select id="industry" aria-label="Filter by industry"><option>All industries</option></select></div>
+      <div><label for="rating">Credit rating</label><select id="rating" aria-label="Filter by credit rating"><option>All ratings</option></select></div>
+      <button onclick="resetFilters()" aria-label="Reset all filters">Reset</button>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2>Company Ratio Grid <span class="hint">Sticky header + frozen company column</span></h2>
+        <div class="table-wrap" role="region" aria-label="Scrollable financial ratio table">
+          <table role="grid" aria-readonly="true" id="ratioTable">
+            <thead>
+              <tr>
+                <th>Company</th><th>Ticker</th><th>Sector</th><th>Rating</th>
+                <th><span class="tooltip" title="Current Ratio = Current Assets / Current Liabilities. Measures ability to cover short-term obligations.">Current Ratio (x)</span></th>
+                <th><span class="tooltip" title="Quick Ratio = (Current Assets - Inventory) / Current Liabilities. A stricter liquidity measure.">Quick Ratio (x)</span></th>
+                <th><span class="tooltip" title="Debt-to-Equity = Total Debt / Total Equity. Higher values mean more leverage risk. Bank safety flag: above 2.0 is high risk.">Debt/Equity (x)</span></th>
+                <th><span class="tooltip" title="Cash Coverage = (EBIT + Depreciation) / Interest. Higher means interest is easier to pay.">Cash Coverage (x)</span></th>
+                <th><span class="tooltip" title="Profit Margin = Net Income / Sales. Shows profit per dollar of sales.">Profit Margin (%)</span></th>
+                <th><span class="tooltip" title="ROA = Net Income / Total Assets. Shows how efficiently assets generate profit.">ROA (%)</span></th>
+                <th><span class="tooltip" title="ROE = Profit Margin × Asset Turnover × Equity Multiplier. Higher can come from profit, efficiency, or leverage.">ROE (%)</span></th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="footer-actions">
+          <button onclick="exportCSV()">Export CSV</button>
+          <button onclick="exportExcel()">Export Formatted Excel</button>
+          <button onclick="exportPDF()">Export PDF</button>
+          <button class="secondary" onclick="window.print()">Print Report</button>
+        </div>
+      </div>
+
+      <aside class="card">
+        <h2 id="selectedTitle">Selected Company <span class="hint">Click a row</span></h2>
+        <div class="metric-grid" id="metrics"></div>
+        <div class="chartbox"><canvas id="trendChart" aria-label="5-year ratio trend chart" role="img"></canvas></div>
+        <div class="stress">
+          <div><label for="sales">Sales</label><input id="sales" type="number" min="0" oninput="stressTest()" aria-label="Stress test sales"/></div>
+          <div><label for="netIncome">Net Income</label><input id="netIncome" type="number" oninput="stressTest()" aria-label="Stress test net income"/></div>
+          <div><label for="assets">Total Assets</label><input id="assets" type="number" min="0" oninput="stressTest()" aria-label="Stress test total assets"/></div>
+          <div><label for="equity">Total Equity</label><input id="equity" type="number" min="0" oninput="stressTest()" aria-label="Stress test total equity"/></div>
+        </div>
+        <div class="explain" id="explain"></div>
+      </aside>
+    </section>
+  </main>
+
+<script>
+const thresholds = {
+  currentRatio: {badBelow:1.0, goodAbove:1.5},
+  quickRatio: {badBelow:0.8, goodAbove:1.1},
+  debtEquity: {badAbove:2.0, goodBelow:1.0},
+  cashCoverage: {badBelow:2.0, goodAbove:5.0},
+  profitMargin: {badBelow:3, goodAbove:12},
+  roa: {badBelow:3, goodAbove:10},
+  roe: {badBelow:8, goodAbove:18}
+};
+
+const companies = [
+ {name:"Ford Motor Co.",ticker:"F",sector:"Consumer Cyclical",industry:"Auto Manufacturers",rating:"BBB-", currentRatio:1.20, quickRatio:.94, debtEquity:2.85, cashCoverage:3.6, profitMargin:4.1, roa:2.8, roe:11.2, sales:189600, netIncome:7774, assets:285000, equity:69400, history:[8.3,9.1,6.5,10.2,11.2]},
+ {name:"Tesla Inc.",ticker:"TSLA",sector:"Consumer Cyclical",industry:"Auto Manufacturers",rating:"A-", currentRatio:1.73, quickRatio:1.25, debtEquity:.18, cashCoverage:16.1, profitMargin:15.5, roa:12.3, roe:20.4, sales:97150, netIncome:15053, assets:122000, equity:73800, history:[14.2,18.7,28.1,24.6,20.4]},
+ {name:"Microsoft Corp.",ticker:"MSFT",sector:"Technology",industry:"Software",rating:"AAA", currentRatio:1.27, quickRatio:1.18, debtEquity:.35, cashCoverage:24.3, profitMargin:36.4, roa:18.0, roe:36.8, sales:245000, netIncome:89180, assets:495000, equity:242000, history:[31.0,34.2,38.1,35.6,36.8]},
+ {name:"Amazon.com Inc.",ticker:"AMZN",sector:"Consumer Cyclical",industry:"Internet Retail",rating:"AA", currentRatio:1.05, quickRatio:.87, debtEquity:.72, cashCoverage:8.5, profitMargin:5.3, roa:6.2, roe:18.1, sales:575000, netIncome:30475, assets:527000, equity:168000, history:[18.7,23.1,10.9,16.6,18.1]},
+ {name:"JPMorgan Chase",ticker:"JPM",sector:"Financial",industry:"Banks",rating:"A+", currentRatio:1.08, quickRatio:1.08, debtEquity:1.75, cashCoverage:5.8, profitMargin:31.7, roa:1.3, roe:16.2, sales:162000, netIncome:51354, assets:3875000, equity:317000, history:[12.4,14.0,15.1,14.7,16.2]},
+ {name:"Target Corp.",ticker:"TGT",sector:"Consumer Defensive",industry:"Discount Stores",rating:"A", currentRatio:.91, quickRatio:.25, debtEquity:1.23, cashCoverage:7.2, profitMargin:3.9, roa:6.7, roe:25.3, sales:107400, netIncome:4189, assets:62500, equity:16550, history:[31.2,30.5,18.7,21.8,25.3]},
+ {name:"NextEra Energy",ticker:"NEE",sector:"Utilities",industry:"Regulated Electric",rating:"A-", currentRatio:.72, quickRatio:.60, debtEquity:1.65, cashCoverage:3.1, profitMargin:17.8, roa:3.8, roe:10.5, sales:28100, netIncome:5002, assets:132000, equity:47600, history:[9.8,10.3,11.6,10.9,10.5]},
+ {name:"Pfizer Inc.",ticker:"PFE",sector:"Healthcare",industry:"Drug Manufacturers",rating:"A", currentRatio:1.03, quickRatio:.80, debtEquity:.82, cashCoverage:4.9, profitMargin:7.6, roa:3.1, roe:8.7, sales:58500, netIncome:4446, assets:226000, equity:51100, history:[27.7,23.9,15.2,11.5,8.7]}
+];
+
+let filtered = [...companies], selected = companies[0], chart;
+document.getElementById("freshness").textContent = "Last Updated: " + new Date().toLocaleString();
+
+function statusFor(key, value){
+  const t=thresholds[key];
+  if(t.badBelow!==undefined && value<t.badBelow) return ["bad","↓ Underperforming"];
+  if(t.badAbove!==undefined && value>t.badAbove) return ["bad","↑ High Risk"];
+  if(t.goodAbove!==undefined && value>=t.goodAbove) return ["ok","✓ Overperforming"];
+  if(t.goodBelow!==undefined && value<=t.goodBelow) return ["ok","✓ Conservative"];
+  return ["warn","• Normal"];
+}
+function overall(c){
+  const red = ["currentRatio","quickRatio","debtEquity","cashCoverage"].some(k=>statusFor(k,c[k])[0]==="bad");
+  const strong = ["profitMargin","roa","roe"].filter(k=>statusFor(k,c[k])[0]==="ok").length>=2;
+  return red ? ["bad","Needs Review"] : strong ? ["ok","Strong"] : ["warn","Watchlist"];
+}
+function fmt(v, pct=false){return pct ? `${v.toFixed(1)}%` : `${v.toFixed(2)}x`;}
+function sanitize(s){return String(s).replace(/[<>&"']/g, m=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;","'":"&#39;"}[m]));}
+
+function render(){
+  const body=document.getElementById("tbody");
+  body.innerHTML="";
+  filtered.forEach((c,i)=>{
+    const [cls,label]=overall(c);
+    const tr=document.createElement("tr");
+    tr.tabIndex=0; tr.setAttribute("role","row");
+    if(c.ticker===selected.ticker) tr.className="selected";
+    tr.onclick=()=>selectCompany(c); tr.onkeydown=e=>{if(e.key==="Enter")selectCompany(c)};
+    tr.innerHTML=`
+      <td><strong>${sanitize(c.name)}</strong></td><td>${sanitize(c.ticker)}</td><td>${sanitize(c.sector)}</td><td>${sanitize(c.rating)}</td>
+      <td>${fmt(c.currentRatio)}</td><td>${fmt(c.quickRatio)}</td><td>${fmt(c.debtEquity)}</td><td>${fmt(c.cashCoverage)}</td>
+      <td>${fmt(c.profitMargin,true)}</td><td>${fmt(c.roa,true)}</td><td>${fmt(c.roe,true)}</td>
+      <td><span class="status ${cls}">${label}</span></td>`;
+    body.appendChild(tr);
+  });
+  renderSelected();
+}
+function renderSelected(){
+  document.getElementById("selectedTitle").innerHTML = `${sanitize(selected.name)} <span class="hint">${sanitize(selected.ticker)}</span>`;
+  const metrics = [
+    ["Current Ratio",fmt(selected.currentRatio),"currentRatio"],["Debt/Equity",fmt(selected.debtEquity),"debtEquity"],["ROE",fmt(selected.roe,true),"roe"],
+    ["Profit Margin",fmt(selected.profitMargin,true),"profitMargin"],["ROA",fmt(selected.roa,true),"roa"],["Cash Coverage",fmt(selected.cashCoverage),"cashCoverage"]
+  ];
+  document.getElementById("metrics").innerHTML = metrics.map(m=>{
+    const [cls,label]=statusFor(m[2],selected[m[2]]);
+    return `<div class="metric"><div class="name">${m[0]}</div><div class="value">${m[1]}</div><span class="status ${cls}">${label}</span></div>`
+  }).join("");
+  ["sales","netIncome","assets","equity"].forEach(id=>document.getElementById(id).value=selected[id]);
+  drawChart();
+  stressTest();
+}
+function drawChart(){
+  const ctx=document.getElementById("trendChart");
+  if(chart) chart.destroy();
+  chart = new Chart(ctx,{type:"line",data:{labels:["2021","2022","2023","2024","2025"],datasets:[{label:"ROE 5-Year Trend (%)",data:selected.history,tension:.35,pointRadius:5,borderWidth:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true}},scales:{y:{title:{display:true,text:"ROE (%)"}}}}
+  });
+}
+function stressTest(){
+  const sales=Math.max(0,+document.getElementById("sales").value||0);
+  const ni=+document.getElementById("netIncome").value||0;
+  const assets=Math.max(1,+document.getElementById("assets").value||1);
+  const equity=Math.max(1,+document.getElementById("equity").value||1);
+  const pm=ni/sales*100 || 0, roa=ni/assets*100, roe=ni/equity*100, turnover=sales/assets, em=assets/equity;
+  document.getElementById("explain").innerHTML =
+    `<strong>How these ratios relate:</strong><br>
+    ROE can rise because the company is more profitable, uses assets more efficiently, or uses more leverage.
+    <br><br><strong>Stress-test result:</strong> Profit Margin = ${pm.toFixed(1)}%, ROA = ${roa.toFixed(1)}%, ROE = ${roe.toFixed(1)}%.
+    DuPont view: ROE ≈ Profit Margin (${pm.toFixed(1)}%) × Asset Turnover (${turnover.toFixed(2)}x) × Equity Multiplier (${em.toFixed(2)}x).
+    A higher Equity Multiplier may boost ROE, but it can also mean more leverage risk.`;
+}
+function populateFilters(){
+  const add=(id, vals)=>{const s=document.getElementById(id); vals.forEach(v=>s.insertAdjacentHTML("beforeend",`<option>${sanitize(v)}</option>`));}
+  add("sector",[...new Set(companies.map(c=>c.sector))].sort());
+  add("industry",[...new Set(companies.map(c=>c.industry))].sort());
+  add("rating",[...new Set(companies.map(c=>c.rating))].sort());
+  ["search","sector","industry","rating"].forEach(id=>document.getElementById(id).addEventListener("input",applyFilters));
+}
+function applyFilters(){
+  const q=document.getElementById("search").value.toLowerCase();
+  const sector=document.getElementById("sector").value, industry=document.getElementById("industry").value, rating=document.getElementById("rating").value;
+  filtered=companies.filter(c=>
+    (c.name.toLowerCase().includes(q)||c.ticker.toLowerCase().includes(q)) &&
+    (sector==="All sectors"||c.sector===sector) &&
+    (industry==="All industries"||c.industry===industry) &&
+    (rating==="All ratings"||c.rating===rating)
+  );
+  if(!filtered.includes(selected) && filtered[0]) selected=filtered[0];
+  render();
+}
+function resetFilters(){document.getElementById("search").value="";document.getElementById("sector").value="All sectors";document.getElementById("industry").value="All industries";document.getElementById("rating").value="All ratings";applyFilters();}
+function selectCompany(c){selected=c;render();}
+function exportCSV(){
+  const headers=["Company","Ticker","Sector","Rating","Current Ratio (x)","Quick Ratio (x)","Debt/Equity (x)","Cash Coverage (x)","Profit Margin (%)","ROA (%)","ROE (%)","Status"];
+  const rows=filtered.map(c=>[c.name,c.ticker,c.sector,c.rating,c.currentRatio,c.quickRatio,c.debtEquity,c.cashCoverage,c.profitMargin,c.roa,c.roe,overall(c)[1]]);
+  const csv=[headers,...rows].map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\n");
+  download(new Blob([csv],{type:"text/csv"}),"financial-ratio-dashboard.csv");
+}
+async function exportExcel(){
+  const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet("Ratio Dashboard");
+  ws.columns=[
+    {header:"Company",key:"name",width:26},{header:"Ticker",key:"ticker",width:10},{header:"Sector",key:"sector",width:22},{header:"Rating",key:"rating",width:12},
+    {header:"Current Ratio (x)",key:"currentRatio",width:18},{header:"Quick Ratio (x)",key:"quickRatio",width:16},{header:"Debt/Equity (x)",key:"debtEquity",width:16},
+    {header:"Cash Coverage (x)",key:"cashCoverage",width:18},{header:"Profit Margin (%)",key:"profitMargin",width:18},{header:"ROA (%)",key:"roa",width:12},{header:"ROE (%)",key:"roe",width:12},{header:"Status",key:"status",width:16}
+  ];
+  ws.getRow(1).font={bold:true,color:{argb:"FFFFFFFF"}}; ws.getRow(1).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF0B1F3A"}};
+  filtered.forEach(c=>ws.addRow({...c,status:overall(c)[1]}));
+  ws.views=[{state:"frozen",xSplit:1,ySplit:1}];
+  ws.eachRow((row,idx)=>{row.alignment={vertical:"middle"}; if(idx>1){const st=row.getCell(12).value; row.getCell(12).font={bold:true}; row.getCell(12).fill={type:"pattern",pattern:"solid",fgColor:{argb:st==="Needs Review"?"FFFDE8E6":st==="Strong"?"FFE8F7EE":"FFFFF3CD"}};}});
+  const buf=await wb.xlsx.writeBuffer(); download(new Blob([buf]),"financial-ratio-dashboard.xlsx");
+}
+function exportPDF(){
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({orientation:"landscape"});
+  doc.text("Financial Ratio Dashboard",14,14); doc.setFontSize(9); doc.text(document.getElementById("freshness").textContent,14,20);
+  doc.autoTable({startY:26,head:[["Company","Ticker","Sector","Rating","Current","Quick","D/E","Coverage","Margin","ROA","ROE","Status"]],
+    body:filtered.map(c=>[c.name,c.ticker,c.sector,c.rating,fmt(c.currentRatio),fmt(c.quickRatio),fmt(c.debtEquity),fmt(c.cashCoverage),fmt(c.profitMargin,true),fmt(c.roa,true),fmt(c.roe,true),overall(c)[1]]),
+    styles:{fontSize:7},headStyles:{fillColor:[11,31,58]}});
+  doc.save("financial-ratio-dashboard.pdf");
+}
+function download(blob, filename){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href);}
+populateFilters(); render();
+</script>
+</body>
+</html>
